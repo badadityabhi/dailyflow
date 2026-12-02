@@ -1,0 +1,405 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dayflow - Daily Diary & Planner</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app-container">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+        <div class="logo">
+            <span class="logo-icon">✦</span>
+            <span>Dayflow</span>
+        </div>
+
+        <p class="menu-heading">MENU</p>
+
+        <nav class="navigation">
+            <button class="nav-item active" data-page="dashboard">⌂ Dashboard</button>
+            <button class="nav-item" data-page="diary">▤ My Diary</button>
+            <button class="nav-item" data-page="planner">✓ Daily Planner</button>
+            <button class="nav-item" data-page="calendar">▦ Calendar</button>
+            <button class="nav-item" data-page="reminders">◷ Reminders</button>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="sidebar-note">
+                <span>✦</span>
+                <p>Make every day meaningful.</p>
+            </div>
+            <p class="version">DAYFLOW • PERSONAL SPACE</p>
+        </div>
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <!-- TOPBAR -->
+        <header class="topbar">
+            <div class="mode-selector">
+    <label for="modeSelect">Workspace</label>
+    <select id="modeSelect" onchange="switchMode(this.value)">
+        <option value="personal">👤 Personal</option>
+        <option value="work">💼 Work</option>
+        <option value="professional">🎯 Professional</option>
+    </select>
+</div>
+
+            <div>
+                <h2 id="page-heading">Dashboard</h2>
+                <p class="topbar-subtitle">Your day, your progress, your journey.</p>
+            </div>
+
+            <div class="topbar-right">
+                <div id="current-date" class="date-display"></div>
+
+                <button id="theme-toggle" class="theme-toggle">
+                    <span id="theme-icon">☾</span>
+                    <span id="theme-label">Dark Mode</span>
+                </button>
+
+                <button id="notification-btn" class="notification-button" title="Enable notifications">
+                    ♧
+                </button>
+            </div>
+        </header>
+
+
+        <!-- DASHBOARD PAGE -->
+        <section class="page active" id="dashboard-page">
+
+            <div class="welcome-banner">
+                <div>
+                    <p class="welcome-small">YOUR PERSONAL SPACE</p>
+                    <h1>Make today count. ✨</h1>
+                    <p>Plan better, stay consistent and keep growing.</p>
+                    <p id="daily-motivation" class="daily-motivation">
+                        Small steps every day lead to big results.
+                    </p>
+                </div>
+                <div class="banner-decoration">✦</div>
+            </div>
+
+
+            <!-- STATS -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <span class="stat-icon blue">✓</span>
+                    <p>Total Tasks</p>
+                    <h2 id="total-tasks">0</h2>
+                </div>
+
+                <div class="stat-card">
+                    <span class="stat-icon green">✔</span>
+                    <p>Completed</p>
+                    <h2 id="completed-tasks">0</h2>
+                </div>
+
+                <div class="stat-card">
+                    <span class="stat-icon orange">◷</span>
+                    <p>Pending</p>
+                    <h2 id="pending-tasks">0</h2>
+                </div>
+
+                <div class="stat-card">
+                    <span class="stat-icon purple">▤</span>
+                    <p>Diary Entries</p>
+                    <h2 id="total-diaries">0</h2>
+                </div>
+            </div>
+
+
+            <!-- STREAK -->
+            <div class="streak-card">
+                <div class="streak-top">
+                    <div>
+                        <h3>Planning Consistency</h3>
+                        <p>Build your consistency, one day at a time.</p>
+                    </div>
+                    <span>🔥 Keep going!</span>
+                </div>
+
+                <div class="streak-number">
+                    <div class="streak-flame">🔥</div>
+                    <div>
+                        <h2><span id="current-streak">0</span> Days</h2>
+                        <p>Current planning streak</p>
+                    </div>
+                    <div class="longest-streak">
+                        <h2><span id="longest-streak">0</span></h2>
+                        <p>Longest streak</p>
+                    </div>
+                </div>
+
+                <div class="streak-days" id="streak-days"></div>
+            </div>
+
+
+            <!-- TODAY AND QUICK DIARY -->
+            <div class="content-grid">
+
+                <div class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <h3>Today's Tasks</h3>
+                            <p>Stay focused on today's priorities.</p>
+                        </div>
+                        <button class="text-button" data-goto="planner">View All →</button>
+                    </div>
+
+                    <div id="today-task-list" class="task-list">
+                        <div class="empty-state">No tasks for today yet.</div>
+                    </div>
+                </div>
+
+
+                <div class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <h3>Quick Diary</h3>
+                            <p>Write down your thoughts.</p>
+                        </div>
+                        <button class="text-button" data-goto="diary">Open Diary →</button>
+                    </div>
+
+                    <textarea id="quick-diary" placeholder="How was your day? Write something..."></textarea>
+                    <button class="primary-button full-button" id="save-quick-diary">
+                        Save Today's Note
+                    </button>
+                </div>
+
+            </div>
+
+
+            <!-- TOMORROW TASKS -->
+            <div class="panel tomorrow-panel">
+                <div class="panel-header">
+                    <div>
+                        <h3>Tomorrow's Tasks 🌅</h3>
+                        <p>Prepare yourself for the next day.</p>
+                    </div>
+                    <button class="text-button" data-goto="planner">Add Plan →</button>
+                </div>
+
+                <div id="tomorrow-task-list" class="task-list">
+                    <div class="empty-state">No tasks planned for tomorrow.</div>
+                </div>
+            </div>
+
+
+            <!-- UPCOMING -->
+            <div class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h3>Upcoming Tasks</h3>
+                        <p>Your next planned activities.</p>
+                    </div>
+                    <button class="text-button" data-goto="planner">See Planner →</button>
+                </div>
+
+                <div id="upcoming-task-list" class="task-list">
+                    <div class="empty-state">No upcoming tasks.</div>
+                </div>
+            </div>
+
+        </section>
+
+
+        <!-- DIARY PAGE -->
+        <section class="page" id="diary-page">
+
+            <div class="page-intro">
+                <h1>My Personal Diary 📖</h1>
+                <p>Capture your thoughts, memories and daily experiences.</p>
+            </div>
+
+            <div class="panel diary-editor">
+                <h3>Write a New Entry</h3>
+
+                <label for="diary-date">Date</label>
+                <input type="date" id="diary-date">
+
+                <label for="diary-title">Title</label>
+                <input type="text" id="diary-title" placeholder="Give your day a title...">
+
+                <label for="diary-content">Your Thoughts</label>
+                <textarea id="diary-content" rows="8" placeholder="Dear Diary..."></textarea>
+
+                <button class="primary-button" id="save-diary">Save Diary Entry</button>
+                <input type="hidden" id="diary-edit-id">
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h3>Diary History</h3>
+                        <p>Your previous entries.</p>
+                    </div>
+                </div>
+
+                <div id="diary-history" class="diary-history">
+                    <div class="empty-state">Your diary entries will appear here.</div>
+                </div>
+            </div>
+
+        </section>
+
+
+        <!-- PLANNER PAGE -->
+        <section class="page" id="planner-page">
+
+            <div class="page-intro">
+                <h1>Daily Planner ✓</h1>
+                <p>Organize your tasks and make your time productive.</p>
+            </div>
+
+            <div class="panel">
+                <h3>Add a New Task</h3>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="task-title">Task Name</label>
+                        <input type="text" id="task-title" placeholder="What do you need to do?">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="task-date">Date</label>
+                        <input type="date" id="task-date">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="task-time">Time</label>
+                        <input type="time" id="task-time">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="task-priority">Priority</label>
+                        <select id="task-priority">
+                            <option value="Low">Low</option>
+                            <option value="Medium" selected>Medium</option>
+                            <option value="High">High</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="task-description">Description (Optional)</label>
+                    <textarea id="task-description" rows="3" placeholder="Add some details..."></textarea>
+                </div>
+
+                <label class="checkbox-label">
+                    <input type="checkbox" id="task-reminder">
+                    Set a reminder for this task
+                </label>
+
+                <button class="primary-button" id="add-task">+ Add Task</button>
+            </div>
+
+
+            <div class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h3>My Tasks</h3>
+                        <p>Manage your daily and future plans.</p>
+                    </div>
+
+                    <select id="task-filter" class="filter-select">
+                        <option value="all">All Tasks</option>
+                        <option value="today">Today</option>
+                        <option value="tomorrow">Tomorrow</option>
+                        <option value="upcoming">Upcoming</option>
+                        <option value="completed">Completed</option>
+                    </select>
+                </div>
+
+                <div id="planner-task-list" class="task-list">
+                    <div class="empty-state">Your tasks will appear here.</div>
+                </div>
+            </div>
+
+        </section>
+
+
+        <!-- CALENDAR PAGE -->
+        <section class="page" id="calendar-page">
+
+            <div class="page-intro">
+                <h1>Calendar ▦</h1>
+                <p>View your plans date by date.</p>
+            </div>
+
+            <div class="panel calendar-panel">
+                <div class="calendar-header">
+                    <button id="prev-month" class="calendar-nav">←</button>
+                    <h3 id="calendar-month">Month Year</h3>
+                    <button id="next-month" class="calendar-nav">→</button>
+                </div>
+
+                <div class="calendar-weekdays">
+                    <span>Sun</span><span>Mon</span><span>Tue</span>
+                    <span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+                </div>
+
+                <div id="calendar-days" class="calendar-days"></div>
+            </div>
+
+            <div class="panel">
+                <h3 id="selected-date-heading">Selected Date Tasks</h3>
+                <div id="calendar-task-list" class="task-list">
+                    <div class="empty-state">Select a date to view its tasks.</div>
+                </div>
+            </div>
+
+        </section>
+
+
+        <!-- REMINDERS PAGE -->
+        <section class="page" id="reminders-page">
+
+            <div class="page-intro">
+                <h1>Reminders ◷</h1>
+                <p>Never miss an important task.</p>
+            </div>
+
+            <div class="panel reminder-info">
+                <h3>Browser Notifications</h3>
+                <p>Enable notifications to receive reminders while your browser is running.</p>
+                <button class="primary-button" id="enable-notifications">
+                    Enable Notifications
+                </button>
+                <p class="small-note">
+                    Notifications may not work when the browser is completely closed.
+                </p>
+            </div>
+
+            <div class="panel">
+                <h3>My Reminders</h3>
+                <div id="reminder-list" class="task-list">
+                    <div class="empty-state">No reminders scheduled.</div>
+                </div>
+            </div>
+
+        </section>
+
+
+        <footer>
+            Made with focus and consistency ✦ Dayflow
+        </footer>
+
+    </main>
+</div>
+
+
+<!-- TOAST MESSAGE -->
+<div id="toast" class="toast"></div>
+
+<script src="script.js"></script>
+</body>
+</html>
