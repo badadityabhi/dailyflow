@@ -1272,7 +1272,11 @@ function setupEventListeners() {
    START APPLICATION
 ========================================= */
 
-function initializeDayflow() {
+function initializeDayflow() { today = getTodayDate();
+
+carryForwardPendingTasks();
+
+scheduleMidnightCheck();
 
     // Set mode selector.
     if ($("modeSelect")) {
@@ -1317,3 +1321,10 @@ function initializeDayflow() {
 }
 
 document.addEventListener("DOMContentLoaded", initializeDayflow);
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+        checkPendingTasks();
+    }
+});
+
+window.addEventListener("focus", checkPendingTasks);
