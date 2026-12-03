@@ -1290,4 +1290,14 @@ body.dark-mode .page-intro h1,
 body.dark-mode .page-intro p,
 body.dark-mode .diary-editor label {
     color: #e5e7eb;
+}  
+
+/* Original pending task date */
+
+.task-origin-date {
+    color: var(--primary) !important;
+    font-size: 11px !important;
+    font-weight: 600;
+    margin-top: 5px !important;
 }
+
