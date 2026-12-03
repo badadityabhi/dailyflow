@@ -171,6 +171,82 @@ function saveData() {
     localStorage.setItem("dayflow_mode", currentMode);
 }
 
+// ========================================
+// AUTOMATIC PENDING TASK CARRY FORWARD
+// ========================================
+
+function carryForwardPendingTasks() {
+    const currentDate = getTodayDate();
+    let changed = false;
+
+    Object.values(allModeData).forEach(modeData => {
+        if (!modeData || !Array.isArray(modeData.tasks)) return;
+
+        modeData.tasks.forEach(task => {
+            if (!task.completed && task.date && task.date < currentDate) {
+
+                // Preserve the original task date
+                if (!task.pendingSince) {
+                    task.pendingSince = task.date;
+                }
+
+                // Move pending task to today
+                task.date = currentDate;
+                changed = true;
+            }
+        });
+    });
+
+    if (changed) {
+        // Save all modes, not just the currently selected mode
+        localStorage.setItem(
+            "dayflow_modes",
+            JSON.stringify(allModeData)
+        );
+
+        data = allModeData[currentMode];
+    }
+
+    return changed;
+}
+
+
+// Check date automatically at midnight
+let midnightTimer = null;
+
+function scheduleMidnightCheck() {
+    if (midnightTimer) {
+        clearTimeout(midnightTimer);
+    }
+
+    const now = new Date();
+    const midnight = new Date(now);
+
+    midnight.setHours(24, 0, 0, 100);
+
+    midnightTimer = setTimeout(() => {
+        const changed = carryForwardPendingTasks();
+
+        if (changed) {
+            renderAll();
+            showToast("Pending tasks moved to today!");
+        }
+
+        scheduleMidnightCheck();
+    }, midnight.getTime() - now.getTime());
+}
+
+
+// Check again when user returns to website
+function checkPendingTasks() {
+    today = getTodayDate();
+
+    if (carryForwardPendingTasks()) {
+        renderAll();
+        showToast("Previous pending tasks added to today!");
+    }
+}
+
 
 /* =========================================
    MODE SWITCHING
