@@ -5,6 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dayflow - Daily Diary & Planner</title>
+    <meta name="theme-color" content="#f7f6fb">
+    <meta name="description" content="Dayflow daily diary, planner, calendar, and reminders.">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="dayflow-icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="dayflow-icon.svg">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -52,7 +57,7 @@
     </select>
 </div>
 
-            <div>
+            <div class="topbar-heading">
                 <h2 id="page-heading">Dashboard</h2>
                 <p class="topbar-subtitle">Your day, your progress, your journey.</p>
                 <p class="topbar-storage-note">Saved only in this browser; not synced or password-protected.</p>
@@ -369,7 +374,10 @@
             <div class="panel calendar-panel">
                 <div class="calendar-header">
                     <button id="prev-month" class="calendar-nav">←</button>
-                    <h3 id="calendar-month">Month Year</h3>
+                    <div class="calendar-month-heading">
+                        <h3 id="calendar-month">Month Year</h3>
+                        <p id="calendar-task-total" class="calendar-task-total"></p>
+                    </div>
                     <button id="next-month" class="calendar-nav">→</button>
                 </div>
 
@@ -400,13 +408,14 @@
             </div>
 
             <div class="panel reminder-info">
-                <h3>Browser Notifications</h3>
-                <p>Enable notifications to receive reminders while your browser is running.</p>
+                <h3>Phone &amp; Browser Notifications</h3>
+                <p>Allow notifications to receive task reminders from Dayflow. On phones, install Dayflow from its HTTPS website using your browser's Add to Home Screen option, then open the installed app and allow notifications.</p>
                 <button class="primary-button" id="enable-notifications">
                     Enable Notifications
                 </button>
+                <p id="notification-status" class="notification-status">Notification permission: checking...</p>
                 <p class="small-note">
-                    Notifications may not work when the browser is completely closed.
+                    Phone Do Not Disturb, Focus mode, and notification settings are controlled by your device and cannot be bypassed by a website. Add Dayflow as an allowed app or set an exception in your phone settings if you want alerts during DND. Reminders are checked while Dayflow is running; reliable delivery after the app is fully closed requires a push-notification server.
                 </p>
             </div>
 
