@@ -12,6 +12,7 @@ let currentMode = localStorage.getItem("dayflow_mode") || "personal";
 let calendarDate = new Date();
 let selectedCalendarDate = today;
 let notificationTimer = null;
+let reminderCheckInProgress = false;
 let lastMotivation = localStorage.getItem("dayflow_last_quote") || "";
 
 
@@ -1087,6 +1088,10 @@ function renderCalendar() {
             month: "long",
             year: "numeric"
         });
+    const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
+    const monthTaskCount = data.tasks.filter(t => t.date.startsWith(monthKey)).length;
+    $("calendar-task-total").textContent =
+        `${monthTaskCount} ${monthTaskCount === 1 ? "task" : "tasks"} this month`;
 
     const container = $("calendar-days");
     if (!container) return;
@@ -1101,7 +1106,7 @@ function renderCalendar() {
         const date = new Date(year, month, day);
         const dateString = getDateString(date);
 
-        const hasTask = data.tasks.some(t => t.date === dateString);
+        const taskCount = data.tasks.filter(t => t.date === dateString).length;
         const isToday = dateString === today;
         const isSelected = dateString === selectedCalendarDate;
 
@@ -1110,12 +1115,13 @@ function renderCalendar() {
                 class="calendar-day
                     ${isToday ? "today" : ""}
                     ${isSelected ? "selected" : ""}
-                    ${hasTask ? "has-task" : ""}"
+                    ${taskCount > 0 ? "has-task" : ""}"
                 data-action="select-calendar-date"
                 data-date="${dateString}"
+                aria-label="${formatDate(dateString)}: ${taskCount} task${taskCount === 1 ? "" : "s"}"
             >
                 <span>${day}</span>
-                ${hasTask ? '<i></i>' : ""}
+                ${taskCount > 0 ? `<span class="calendar-task-count">${taskCount}</span>` : ""}
             </button>
         `;
     }
@@ -1135,7 +1141,7 @@ function renderCalendarTasks() {
     );
 
     $("selected-date-heading").textContent =
-        "Tasks for " + formatDate(selectedCalendarDate);
+        `Tasks for ${formatDate(selectedCalendarDate)} · ${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`;
 
     renderTaskList(
         "calendar-task-list",
@@ -1163,58 +1169,126 @@ function renderStats() {
    REMINDERS AND NOTIFICATIONS
 ========================================= */
 
-function enableNotifications() {
+async function enableNotifications() {
     if (!("Notification" in window)) {
         showToast("Your browser does not support notifications.");
+        updateNotificationStatus();
         return;
     }
 
-    Notification.requestPermission().then(permission => {
+    try {
+        const permission = await Notification.requestPermission();
         if (permission === "granted") {
-            showToast("Notifications enabled successfully!");
-            checkReminders();
+            showToast("Notifications enabled. Your phone's DND settings still apply.");
+            updateNotificationStatus();
+            await checkReminders();
         } else {
             showToast("Notification permission was not granted.");
+            updateNotificationStatus();
         }
-    });
+    } catch (error) {
+        console.error("Could not request notification permission.", error);
+        showToast("Could not enable notifications. Check this site's browser settings.");
+        updateNotificationStatus();
+    }
 }
 
-function getReminderKey(task) {
-    return `${currentMode}-${task.id}-${task.date}-${task.reminderTime || task.time}`;
+function updateNotificationStatus() {
+    const status = $("notification-status");
+    if (!status) return;
+
+    if (!("Notification" in window)) {
+        status.textContent = "Notification permission: not supported";
+        status.className = "notification-status error";
+        return;
+    }
+
+    const labels = {
+        granted: "Notifications allowed (device DND may suppress them)",
+        denied: "Notification permission: blocked",
+        default: "Notification permission: not enabled"
+    };
+
+    status.textContent = labels[Notification.permission] || labels.default;
+    status.className =
+        "notification-status " +
+        (Notification.permission === "granted" ? "enabled" : "error");
+
+    const topButton = $("notification-btn");
+    if (topButton) {
+        topButton.title =
+            Notification.permission === "granted"
+                ? "Notifications enabled"
+                : "Enable notifications";
+    }
 }
 
-function checkReminders() {
-    if (!("Notification" in window)) return;
-    if (Notification.permission !== "granted") return;
+function getReminderKey(mode, task) {
+    return `${mode}-${task.id}-${task.date}-${task.reminderTime || task.time}`;
+}
 
+async function showReminderNotification(key, message) {
+    const title = "Dayflow Reminder 🔔";
+    const options = {
+        body: message,
+        tag: key,
+        requireInteraction: true,
+        renotify: true,
+        silent: false,
+        vibrate: [200, 100, 200],
+        icon: "./dayflow-icon.svg",
+        data: { url: "./" }
+    };
+
+    if ("serviceWorker" in navigator) {
+        const registration = await navigator.serviceWorker.ready;
+        if (typeof registration.showNotification === "function") {
+            await registration.showNotification(title, options);
+            return;
+        }
+    }
+
+    new Notification(title, options);
+}
+
+async function checkReminders() {
+    if (reminderCheckInProgress) return;
+    reminderCheckInProgress = true;
     const now = new Date();
 
-    data.tasks.forEach(task => {
-        const time = task.reminderTime || task.time;
-        if (!task.reminder || task.completed || !time) return;
-        if (task.date !== today) return;
+    try {
+        for (const [mode, modeData] of Object.entries(allModeData)) {
+            for (const task of modeData.tasks) {
+                const time = task.reminderTime || task.time;
+                if (!task.reminder || task.completed || !time || task.date !== today) continue;
 
-        const [hour, minute] = time.split(":").map(Number);
+                const [hour, minute] = time.split(":").map(Number);
+                const reminderTime = new Date();
+                reminderTime.setHours(hour, minute, 0, 0);
+                if (now - reminderTime < 0) continue;
 
-        const reminderTime = new Date();
-        reminderTime.setHours(hour, minute, 0, 0);
+                const key = getReminderKey(mode, task);
+                if (modeData.notifiedTasks.includes(key)) continue;
 
-        const difference = now - reminderTime;
+                const message = `${task.title} - It's time for your task!`;
+                showToast(`Reminder: ${message}`);
 
-        if (difference < 0) return;
+                if ("Notification" in window && Notification.permission === "granted") {
+                    try {
+                        await showReminderNotification(key, message);
+                    } catch (error) {
+                        console.error("Could not display a Dayflow reminder notification.", error);
+                        showToast("Reminder notification failed. Check browser and phone notification settings.");
+                    }
+                }
 
-        const key = getReminderKey(task);
-
-        if (data.notifiedTasks.includes(key)) return;
-
-        new Notification("Dayflow Reminder 🔔", {
-            body: task.title + " - It's time for your task!",
-            tag: key
-        });
-
-        data.notifiedTasks.push(key);
-        saveData();
-    });
+                modeData.notifiedTasks.push(key);
+                saveData();
+            }
+        }
+    } finally {
+        reminderCheckInProgress = false;
+    }
 }
 
 function renderReminders() {
@@ -1430,6 +1504,7 @@ function initializeDayflowApp() {
 
     // Apply selected workspace.
     updateModeAppearance();
+    updateNotificationStatus();
 
     // Display application data.
     renderAll();
@@ -1470,6 +1545,15 @@ document.addEventListener("visibilitychange", () => {
         checkReminders();
     }
 });
+
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./service-worker.js")
+            .catch(error => {
+                console.error("Could not register the Dayflow service worker.", error);
+            });
+    });
+}
 
 window.addEventListener("focus", () => {
     checkPendingTasks();
