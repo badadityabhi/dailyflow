@@ -55,11 +55,11 @@
             <div>
                 <h2 id="page-heading">Dashboard</h2>
                 <p class="topbar-subtitle">Your day, your progress, your journey.</p>
+                <p class="topbar-storage-note">Saved only in this browser; not synced or password-protected.</p>
             </div>
 
             <div class="topbar-right">
                 <div id="current-date" class="date-display"></div>
-
                 <button id="theme-toggle" class="theme-toggle">
                     <span id="theme-icon">☾</span>
                     <span id="theme-label">Dark Mode</span>
@@ -169,10 +169,29 @@
                         <button class="text-button" data-goto="diary">Open Diary →</button>
                     </div>
 
+                    <div class="form-group quick-diary-topic">
+                        <label for="quick-diary-topic">Topic</label>
+                        <input type="text" id="quick-diary-topic" placeholder="Apna topic likhein..." maxlength="80">
+                    </div>
                     <textarea id="quick-diary" placeholder="How was your day? Write something..."></textarea>
+                    <p id="quick-diary-current-datetime" class="small-note"></p>
                     <button class="primary-button full-button" id="save-quick-diary">
-                        Save Today's Note
+                        Save Note
                     </button>
+                    <h4>Quick Diary History</h4>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="quick-diary-history-date">Filter by date (when not searching)</label>
+                            <input type="date" id="quick-diary-history-date">
+                        </div>
+                        <div class="form-group">
+                            <label for="quick-diary-search">Search by topic</label>
+                            <input type="search" id="quick-diary-search" placeholder="Search notes across all dates...">
+                        </div>
+                    </div>
+                    <div id="quick-diary-history" class="diary-history">
+                        <div class="empty-state">No notes saved for this date.</div>
+                    </div>
                 </div>
 
             </div>
@@ -260,46 +279,58 @@
                 <p>Organize your tasks and make your time productive.</p>
             </div>
 
-            <div class="panel">
-                <h3>Add a New Task</h3>
+            <div class="planner-overview-grid">
+                <div class="panel">
+                    <h3>Add a New Task</h3>
+                    <p class="small-note">Task date and time are recorded automatically. You can set a separate reminder time.</p>
 
-                <div class="form-grid">
-                    <div class="form-group">
-                        <label for="task-title">Task Name</label>
-                        <input type="text" id="task-title" placeholder="What do you need to do?">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="task-title">Task Name</label>
+                            <input type="text" id="task-title" placeholder="What do you need to do?">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="task-priority">Priority</label>
+                            <select id="task-priority">
+                                <option value="Low">Low</option>
+                                <option value="Medium" selected>Medium</option>
+                                <option value="High">High</option>
+                            </select>
+                        </div>
                     </div>
 
                     <div class="form-group">
-                        <label for="task-date">Date</label>
-                        <input type="date" id="task-date">
+                        <label for="task-description">Description (Optional)</label>
+                        <textarea id="task-description" rows="3" placeholder="Add some details..."></textarea>
                     </div>
 
-                    <div class="form-group">
-                        <label for="task-time">Time</label>
-                        <input type="time" id="task-time">
+                    <p id="task-current-datetime" class="small-note"></p>
+
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="task-reminder">
+                        Set a reminder for this task
+                    </label>
+
+                    <div class="form-group" id="task-reminder-time-group" hidden>
+                        <label for="task-reminder-time">Reminder time</label>
+                        <input type="time" id="task-reminder-time">
                     </div>
 
-                    <div class="form-group">
-                        <label for="task-priority">Priority</label>
-                        <select id="task-priority">
-                            <option value="Low">Low</option>
-                            <option value="Medium" selected>Medium</option>
-                            <option value="High">High</option>
-                        </select>
-                    </div>
+                    <button class="primary-button" id="add-task">+ Add Task</button>
                 </div>
 
-                <div class="form-group">
-                    <label for="task-description">Description (Optional)</label>
-                    <textarea id="task-description" rows="3" placeholder="Add some details..."></textarea>
+                <div class="panel planner-tomorrow-panel">
+                    <div class="panel-header">
+                        <div>
+                            <h3>Tomorrow's Tasks 🌅</h3>
+                            <p>Plans for the next day.</p>
+                        </div>
+                    </div>
+                    <div id="planner-tomorrow-task-list" class="task-list">
+                        <div class="empty-state">No tasks planned for tomorrow.</div>
+                    </div>
                 </div>
-
-                <label class="checkbox-label">
-                    <input type="checkbox" id="task-reminder">
-                    Set a reminder for this task
-                </label>
-
-                <button class="primary-button" id="add-task">+ Add Task</button>
             </div>
 
 
