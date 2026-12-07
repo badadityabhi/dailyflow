@@ -1,4 +1,3 @@
-
 /* =========================================
    DAYFLOW - DAILY DIARY & PLANNER
    Personal | Work | Professional
@@ -6,7 +5,7 @@
 
 const $ = (id) => document.getElementById(id);
 
-const today = getTodayDate();
+let today = getTodayDate();
 
 let currentPage = "dashboard";
 let currentMode = localStorage.getItem("dayflow_mode") || "personal";
@@ -28,6 +27,17 @@ function getTodayDate() {
         .split("T")[0];
 }
 
+function getLocalDateTime(date) {
+    return {
+        date: [
+            date.getFullYear(),
+            String(date.getMonth() + 1).padStart(2, "0"),
+            String(date.getDate()).padStart(2, "0")
+        ].join("-"),
+        time: `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`
+    };
+}
+
 function getTomorrowDate() {
     const d = new Date();
     d.setDate(d.getDate() + 1);
@@ -46,6 +56,19 @@ function formatDate(date) {
     });
 }
 
+function formatDiaryDateTime(entry) {
+    const date = formatDate(entry.date);
+    if (!entry.createdAt) return date;
+
+    const savedAt = new Date(entry.createdAt);
+    if (Number.isNaN(savedAt.getTime())) return date;
+
+    return `${date} • ${savedAt.toLocaleTimeString("en-IN", {
+        hour: "numeric",
+        minute: "2-digit"
+    })}`;
+}
+
 function formatTime(time) {
     if (!time) return "No time";
     const [hour, minute] = time.split(":");
@@ -55,6 +78,37 @@ function formatTime(time) {
         hour: "numeric",
         minute: "2-digit"
     });
+}
+
+function getCurrentTime() {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+}
+
+function updateReminderTimeField() {
+    const reminderEnabled = $("task-reminder")?.checked;
+    const timeGroup = $("task-reminder-time-group");
+    const timeInput = $("task-reminder-time");
+
+    if (timeGroup) timeGroup.hidden = !reminderEnabled;
+    if (timeInput && reminderEnabled && !timeInput.value) {
+        timeInput.value = getCurrentTime();
+    } else if (timeInput && !reminderEnabled) {
+        timeInput.value = "";
+    }
+}
+
+function updateTaskCurrentDateTime() {
+    const element = $("task-current-datetime");
+    if (!element) return;
+
+    element.textContent = `Date and time will be recorded automatically: ${new Date().toLocaleString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit"
+    })}`;
 }
 
 function escapeHTML(value = "") {
@@ -112,6 +166,7 @@ function normalizeData(source) {
         ...entry,
         id: entry.id || createId(),
         title: entry.title || "My Diary",
+        topic: entry.topic || (entry.source === "quick" ? "Daily Reflection" : ""),
         content: entry.content || "",
         date: entry.date || today
     }));
@@ -124,56 +179,33 @@ function createId() {
         Math.random().toString(36).slice(2, 9);
 }
 
-function loadAllModes() {
-    let savedModes = null;
-
-    try {
-        savedModes = JSON.parse(localStorage.getItem("dayflow_modes"));
-    } catch (error) {
-        console.warn("Could not read saved modes.", error);
-    }
-
-    if (savedModes && typeof savedModes === "object") {
-        return {
-            personal: normalizeData(savedModes.personal),
-            work: normalizeData(savedModes.work),
-            professional: normalizeData(savedModes.professional)
-        };
-    }
-
-    // Preserve old website data in Personal Mode.
-    let oldData = null;
-
-    try {
-        oldData = JSON.parse(localStorage.getItem("dayflow_data"));
-    } catch (error) {
-        console.warn("Could not read old data.", error);
-    }
-
+function normalizeModes(savedModes) {
     return {
-        personal: normalizeData(oldData),
-        work: createEmptyData(),
-        professional: createEmptyData()
+        personal: normalizeData(savedModes && savedModes.personal),
+        work: normalizeData(savedModes && savedModes.work),
+        professional: normalizeData(savedModes && savedModes.professional)
     };
 }
 
-let allModeData = loadAllModes();
+let allModeData = normalizeModes();
 let data = allModeData[currentMode] || allModeData.personal;
+let appInitialized = false;
 
 function saveData() {
     allModeData[currentMode] = data;
-
-    localStorage.setItem(
-        "dayflow_modes",
-        JSON.stringify(allModeData)
-    );
-
-    localStorage.setItem("dayflow_mode", currentMode);
+    try {
+        localStorage.setItem("dayflow_mode", currentMode);
+        localStorage.setItem("dayflow_modes", JSON.stringify(allModeData));
+    } catch (error) {
+        console.error("Could not save Dayflow data in this browser.", error);
+        showToast("Could not save your data in this browser.");
+    }
 }
 
-// ========================================
-// AUTOMATIC PENDING TASK CARRY FORWARD
-// ========================================
+
+/* ========================================
+   AUTOMATIC PENDING TASK CARRY FORWARD
+======================================== */
 
 function carryForwardPendingTasks() {
     const currentDate = getTodayDate();
@@ -183,14 +215,14 @@ function carryForwardPendingTasks() {
         if (!modeData || !Array.isArray(modeData.tasks)) return;
 
         modeData.tasks.forEach(task => {
+            // Only move unfinished tasks whose scheduled date has passed.
             if (!task.completed && task.date && task.date < currentDate) {
 
-                // Preserve the original task date
+                // Preserve the first date on which this task was scheduled.
                 if (!task.pendingSince) {
                     task.pendingSince = task.date;
                 }
 
-                // Move pending task to today
                 task.date = currentDate;
                 changed = true;
             }
@@ -198,53 +230,65 @@ function carryForwardPendingTasks() {
     });
 
     if (changed) {
-        // Save all modes, not just the currently selected mode
-        localStorage.setItem(
-            "dayflow_modes",
-            JSON.stringify(allModeData)
-        );
-
-        data = allModeData[currentMode];
+        data = allModeData[currentMode] || allModeData.personal;
+        saveData();
     }
 
     return changed;
 }
 
 
-// Check date automatically at midnight
+// Run at midnight while the page is open.
 let midnightTimer = null;
 
 function scheduleMidnightCheck() {
-    if (midnightTimer) {
+    if (midnightTimer !== null) {
         clearTimeout(midnightTimer);
     }
 
     const now = new Date();
-    const midnight = new Date(now);
-
-    midnight.setHours(24, 0, 0, 100);
+    const nextMidnight = new Date(now);
+    nextMidnight.setHours(24, 0, 100, 0);
 
     midnightTimer = setTimeout(() => {
-        const changed = carryForwardPendingTasks();
+        const previousDate = today;
+        today = getTodayDate();
 
-        if (changed) {
+        const movedTasks = carryForwardPendingTasks();
+
+        if (previousDate !== today || movedTasks) {
+            updateCurrentDate();
             renderAll();
-            showToast("Pending tasks moved to today!");
+
+            if (movedTasks) {
+                showToast("Pending tasks moved to today!");
+            }
         }
 
         scheduleMidnightCheck();
-    }, midnight.getTime() - now.getTime());
+
+    }, Math.max(1000, nextMidnight.getTime() - now.getTime()));
 }
 
 
-// Check again when user returns to website
+// Catch up after the browser was closed, suspended, or the tab was inactive.
 function checkPendingTasks() {
+    const previousDate = today;
     today = getTodayDate();
 
-    if (carryForwardPendingTasks()) {
+    const movedTasks = carryForwardPendingTasks();
+    const dateChanged = previousDate !== today;
+
+    if (dateChanged || movedTasks) {
+        updateCurrentDate();
         renderAll();
-        showToast("Previous pending tasks added to today!");
+
+        if (movedTasks) {
+            showToast("Previous pending tasks added to today!");
+        }
     }
+
+    scheduleMidnightCheck();
 }
 
 
@@ -384,7 +428,7 @@ function getRandomMotivation() {
     do {
         quote = motivationParts.map(part =>
             part[Math.floor(Math.random() * part.length)]
-        ).join(" ") ;
+        ).join(" ");
     } while (quote === lastMotivation);
 
     lastMotivation = quote;
@@ -489,11 +533,11 @@ function setupNavigation() {
 
 function clearTaskForm() {
     if ($("task-title")) $("task-title").value = "";
-    if ($("task-date")) $("task-date").value = today;
-    if ($("task-time")) $("task-time").value = "";
     if ($("task-priority")) $("task-priority").value = "Medium";
     if ($("task-description")) $("task-description").value = "";
     if ($("task-reminder")) $("task-reminder").checked = false;
+    if ($("task-reminder-time")) $("task-reminder-time").value = "";
+    updateReminderTimeField();
 
     if ($("add-task")) {
         $("add-task").textContent = "+ Add Task";
@@ -503,8 +547,8 @@ function clearTaskForm() {
 
 function addTask() {
     const title = $("task-title").value.trim();
-    const date = $("task-date").value;
-    const time = $("task-time").value;
+    const reminder = $("task-reminder").checked;
+    const reminderTime = reminder ? $("task-reminder-time").value : "";
 
     if (!title) {
         showToast("Please enter a task name.");
@@ -512,26 +556,35 @@ function addTask() {
         return;
     }
 
-    if (!date) {
-        showToast("Please select a date.");
+    const editId = $("add-task").dataset.editId;
+    const existing = editId ? data.tasks.find(t => t.id === editId) : null;
+    const previousReminderTime = existing
+        ? existing.reminderTime || (existing.reminder ? existing.time : "")
+        : "";
+
+    if (reminder && !reminderTime) {
+        showToast("Please choose a reminder time.");
+        $("task-reminder-time").focus();
         return;
     }
 
-    const editId = $("add-task").dataset.editId;
+    if (reminder && reminderTime < getCurrentTime() &&
+        (!existing || reminderTime !== previousReminderTime)) {
+        showToast("Please choose a reminder time that has not passed.");
+        $("task-reminder-time").focus();
+        return;
+    }
 
     const taskData = {
         title,
-        date,
-        time,
         priority: $("task-priority").value,
         description: $("task-description").value.trim(),
-        reminder: $("task-reminder").checked,
+        reminder,
+        reminderTime,
         completed: false
     };
 
     if (editId) {
-        const existing = data.tasks.find(t => t.id === editId);
-
         if (existing) {
             Object.assign(existing, taskData, {
                 completed: existing.completed
@@ -540,10 +593,15 @@ function addTask() {
 
         showToast("Task updated successfully!");
     } else {
+        const createdAt = new Date();
+        const { date, time } = getLocalDateTime(createdAt);
+
         data.tasks.push({
             ...taskData,
+            date,
+            time,
             id: createId(),
-            createdAt: new Date().toISOString()
+            createdAt: createdAt.toISOString()
         });
 
         recordPlanning(date);
@@ -560,11 +618,12 @@ function editTask(id) {
     if (!task) return;
 
     $("task-title").value = task.title;
-    $("task-date").value = task.date;
-    $("task-time").value = task.time || "";
     $("task-priority").value = task.priority;
     $("task-description").value = task.description || "";
     $("task-reminder").checked = task.reminder;
+    $("task-reminder-time").value =
+        task.reminderTime || (task.reminder ? task.time : "");
+    updateReminderTimeField();
 
     $("add-task").textContent = "Update Task";
     $("add-task").dataset.editId = id;
@@ -616,6 +675,14 @@ function getTaskHTML(task) {
                     ${task.time ? " • " + formatTime(task.time) : ""}
                 </p>
 
+                ${task.reminder && (task.reminderTime || task.time)
+                    ? `<p>Reminder: ${formatTime(task.reminderTime || task.time)}</p>`
+                    : ""}
+
+                ${task.pendingSince && task.pendingSince !== task.date
+                    ? `<p class="task-origin-date">Pending since: ${formatDate(task.pendingSince)}</p>`
+                    : ""}
+
                 ${task.description
                     ? `<p>${escapeHTML(task.description)}</p>`
                     : ""}
@@ -632,7 +699,6 @@ function getTaskHTML(task) {
         </div>
     `;
 }
-
 function renderTaskList(elementId, tasks, emptyMessage) {
     const element = $(elementId);
     if (!element) return;
@@ -668,6 +734,15 @@ function renderPlanner() {
         "planner-task-list",
         tasks,
         "No tasks found. Add a new task to get started."
+    );
+
+    const tomorrowTasks = data.tasks
+        .filter(task => task.date === getTomorrowDate())
+        .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
+    renderTaskList(
+        "planner-tomorrow-task-list",
+        tomorrowTasks,
+        "No tasks planned for tomorrow."
     );
 }
 
@@ -910,7 +985,7 @@ function renderDiary() {
             <div class="diary-card-header">
                 <div>
                     <h3>${escapeHTML(entry.title)}</h3>
-                    <p>${formatDate(entry.date)}</p>
+                    <p>${formatDiaryDateTime(entry)}</p>
                 </div>
 
                 <div class="diary-actions">
@@ -924,35 +999,75 @@ function renderDiary() {
     `).join("");
 }
 
+function renderQuickDiaryNotes() {
+    const container = $("quick-diary-history");
+    const dateInput = $("quick-diary-history-date");
+    const searchInput = $("quick-diary-search");
+    if (!container || !dateInput || !searchInput) return;
+
+    const selectedDate = dateInput.value;
+    const searchTerm = searchInput.value.trim().toLocaleLowerCase();
+    const notes = data.diaries
+        .filter(entry =>
+            (searchTerm.length > 0 || entry.date === selectedDate) &&
+            (entry.source === "quick" || entry.title === "Daily Reflection") &&
+            (!searchTerm ||
+                `${entry.title} ${entry.topic || ""} ${entry.content}`.toLocaleLowerCase().includes(searchTerm))
+        )
+        .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+
+    if (!notes.length) {
+        container.innerHTML = searchTerm
+            ? '<div class="empty-state">No matching notes found.</div>'
+            : '<div class="empty-state">No notes saved for this date.</div>';
+        return;
+    }
+
+    container.innerHTML = notes.map(entry => `
+        <div class="diary-card">
+            <div class="diary-card-header">
+                <div>
+                    <h3>${escapeHTML(entry.topic || "Daily Reflection")}</h3>
+                    <p>${formatDiaryDateTime(entry)}</p>
+                </div>
+            </div>
+            <p class="diary-content">${escapeHTML(entry.content).replace(/\n/g, "<br>")}</p>
+        </div>
+    `).join("");
+}
+
 function saveQuickDiary() {
     const content = $("quick-diary").value.trim();
+    const topic = $("quick-diary-topic")?.value.trim() || "Daily Reflection";
 
     if (!content) {
         showToast("Write something before saving.");
         return;
     }
 
-    const existing = data.diaries.find(entry => entry.date === today);
-
-    if (existing) {
-        existing.content = content;
-        existing.title = "Daily Reflection";
-    } else {
-        data.diaries.push({
-            id: createId(),
-            date: today,
-            title: "Daily Reflection",
-            content,
-            createdAt: new Date().toISOString()
-        });
-    }
+    data.diaries.push({
+        id: createId(),
+        date: today,
+        title: topic,
+        topic,
+        content,
+        source: "quick",
+        createdAt: new Date().toISOString()
+    });
 
     saveData();
 
     $("quick-diary").value = "";
+    if ($("quick-diary-topic")) {
+        $("quick-diary-topic").value = "";
+    }
+
+    if ($("quick-diary-history-date")) {
+        $("quick-diary-history-date").value = today;
+    }
 
     renderAll();
-    showToast("Today's reflection saved!");
+    showToast("Quick note saved!");
 }
 
 
@@ -1028,8 +1143,6 @@ function renderCalendarTasks() {
         "No tasks scheduled for this date."
     );
 }
-
-
 /* =========================================
    DASHBOARD STATISTICS
 ========================================= */
@@ -1067,7 +1180,7 @@ function enableNotifications() {
 }
 
 function getReminderKey(task) {
-    return `${currentMode}-${task.id}-${task.date}-${task.time}`;
+    return `${currentMode}-${task.id}-${task.date}-${task.reminderTime || task.time}`;
 }
 
 function checkReminders() {
@@ -1077,17 +1190,18 @@ function checkReminders() {
     const now = new Date();
 
     data.tasks.forEach(task => {
-        if (!task.reminder || task.completed || !task.time) return;
+        const time = task.reminderTime || task.time;
+        if (!task.reminder || task.completed || !time) return;
         if (task.date !== today) return;
 
-        const [hour, minute] = task.time.split(":").map(Number);
+        const [hour, minute] = time.split(":").map(Number);
 
         const reminderTime = new Date();
         reminderTime.setHours(hour, minute, 0, 0);
 
         const difference = now - reminderTime;
 
-        if (difference < 0 || difference > 60000) return;
+        if (difference < 0) return;
 
         const key = getReminderKey(task);
 
@@ -1106,7 +1220,10 @@ function checkReminders() {
 function renderReminders() {
     const tasks = data.tasks
         .filter(t => t.reminder && !t.completed)
-        .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+        .sort((a, b) =>
+            (a.date + (a.reminderTime || a.time))
+                .localeCompare(b.date + (b.reminderTime || b.time))
+        );
 
     renderTaskList(
         "reminder-list",
@@ -1165,7 +1282,6 @@ document.addEventListener("change", function(event) {
 });
 
 
-
 /* =========================================
    TOAST MESSAGE
 ========================================= */
@@ -1217,14 +1333,16 @@ function renderAll() {
     renderCalendar();
     renderReminders();
 
-    // Load today's diary reflection in Quick Diary.
-    const todayEntry = data.diaries.find(entry => entry.date === today);
+    updateTaskCurrentDateTime();
 
-    if ($("quick-diary")) {
-        $("quick-diary").value = todayEntry
-            ? todayEntry.content
-            : "";
+    const currentDateTime = $("quick-diary-current-datetime");
+    if (currentDateTime) {
+        currentDateTime.textContent = `This note will be saved for ${formatDate(today)} at ${new Date().toLocaleTimeString("en-IN", {
+            hour: "numeric",
+            minute: "2-digit"
+        })}.`;
     }
+    renderQuickDiaryNotes();
 }
 
 
@@ -1241,6 +1359,8 @@ function setupEventListeners() {
     $("save-diary")?.addEventListener("click", saveDiary);
 
     $("save-quick-diary")?.addEventListener("click", saveQuickDiary);
+    $("quick-diary-history-date")?.addEventListener("change", renderQuickDiaryNotes);
+    $("quick-diary-search")?.addEventListener("input", renderQuickDiaryNotes);
 
     $("task-filter")?.addEventListener("change", renderPlanner);
 
@@ -1260,23 +1380,33 @@ function setupEventListeners() {
         switchMode(event.target.value);
     });
 
-    $("task-date")?.addEventListener("change", event => {
-        if (event.target.value) {
-            // Date is selected by the user.
-        }
-    });
+    $("task-reminder")?.addEventListener("change", updateReminderTimeField);
+
 }
 
 
+function loadLocalData() {
+    const storedMode = localStorage.getItem("dayflow_mode");
+    const allowedModes = ["personal", "work", "professional"];
+    currentMode = allowedModes.includes(storedMode) ? storedMode : "personal";
+
+    const storedModes = localStorage.getItem("dayflow_modes")
+        || localStorage.getItem("dayflow_demo_modes");
+    allModeData = normalizeModes(storedModes ? JSON.parse(storedModes) : null);
+    data = allModeData[currentMode];
+}
 /* =========================================
    START APPLICATION
 ========================================= */
 
-function initializeDayflow() { today = getTodayDate();
+function initializeDayflowApp() {
+    if (appInitialized) return;
+    appInitialized = true;
+    today = getTodayDate();
 
-carryForwardPendingTasks();
-
-scheduleMidnightCheck();
+    // Move overdue unfinished tasks before the first render.
+    carryForwardPendingTasks();
+    scheduleMidnightCheck();
 
     // Set mode selector.
     if ($("modeSelect")) {
@@ -1284,8 +1414,9 @@ scheduleMidnightCheck();
     }
 
     // Set default dates.
-    if ($("task-date")) $("task-date").value = today;
     if ($("diary-date")) $("diary-date").value = today;
+    if ($("quick-diary-history-date")) $("quick-diary-history-date").value = today;
+    clearTaskForm();
 
     // Set theme.
     const savedTheme = localStorage.getItem("dayflow_theme") || "light";
@@ -1296,10 +1427,6 @@ scheduleMidnightCheck();
 
     // Update date.
     updateCurrentDate();
-
-    // Setup navigation and events.
-    setupNavigation();
-    setupEventListeners();
 
     // Apply selected workspace.
     updateModeAppearance();
@@ -1313,6 +1440,7 @@ scheduleMidnightCheck();
     }
 
     notificationTimer = setInterval(checkReminders, 10000);
+    setInterval(updateTaskCurrentDateTime, 1000);
 
     // Save current mode data.
     saveData();
@@ -1320,11 +1448,30 @@ scheduleMidnightCheck();
     console.log("Dayflow initialized successfully!");
 }
 
+function initializeDayflow() {
+    setupNavigation();
+    setupEventListeners();
+    try {
+        loadLocalData();
+    } catch (error) {
+        console.error("Could not load Dayflow data from this browser.", error);
+        showToast("Could not load saved data. Starting with an empty workspace.");
+        allModeData = normalizeModes();
+        data = allModeData[currentMode];
+    }
+    initializeDayflowApp();
+}
+
 document.addEventListener("DOMContentLoaded", initializeDayflow);
+
 document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
         checkPendingTasks();
+        checkReminders();
     }
 });
 
-window.addEventListener("focus", checkPendingTasks);
+window.addEventListener("focus", () => {
+    checkPendingTasks();
+    checkReminders();
+});
